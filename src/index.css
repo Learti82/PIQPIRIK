@@ -1,0 +1,195 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-felt: #0e5a3c;
+  --color-felt-dark: #0a3f2b;
+  --color-team0: #38bdf8;
+  --color-team1: #fbbf24;
+  --font-card: Georgia, 'Times New Roman', serif;
+}
+
+:root {
+  --card-lg: min(17vw, 13vh, 104px);
+  --card-md: min(22vw, 15vh, 120px);
+  --card-sm: min(7.5vw, 5.5vh, 40px);
+  --card-xs: 26px;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #062a1d;
+  color: #f1f5f9;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+.felt {
+  background:
+    radial-gradient(ellipse at center, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0) 60%),
+    radial-gradient(ellipse at center, var(--color-felt) 0%, var(--color-felt-dark) 75%, #06281b 100%);
+}
+
+.card {
+  aspect-ratio: 5 / 7;
+  flex: none;
+  border-radius: 8%/5.7%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+
+.card svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hand-card {
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.hand-card.playable:hover,
+.hand-card.playable:focus-visible {
+  transform: translateY(-14%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  outline: none;
+}
+.hand-card.playable {
+  cursor: pointer;
+}
+
+@keyframes fly-in {
+  from {
+    transform: translate(var(--fx, 0), var(--fy, 0)) rotate(var(--fr0, 0deg)) scale(0.85);
+    opacity: 0.4;
+  }
+  to {
+    transform: translate(0, 0) rotate(var(--fr, 0deg)) scale(1);
+    opacity: 1;
+  }
+}
+.fly-in {
+  animation: fly-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes sweep {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--sx, 0), var(--sy, 0)) scale(0.4);
+    opacity: 0;
+  }
+}
+.sweep {
+  animation: sweep 0.45s ease-in forwards;
+}
+
+@keyframes deal-in {
+  from {
+    transform: translateY(-40vh) scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.deal-in {
+  animation: deal-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes baster {
+  0% {
+    transform: scale(0.2) rotate(-12deg);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1.25) rotate(4deg);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(1) rotate(-2deg);
+  }
+  80% {
+    transform: scale(1.05) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.baster {
+  animation: baster 1.8s ease-out forwards;
+  text-shadow:
+    0 0 24px rgba(251, 191, 36, 0.9),
+    0 4px 0 #7c2d12;
+}
+
+@keyframes float-up {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(-6px) scale(1.15);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-40px) scale(1);
+    opacity: 0;
+  }
+}
+.float-up {
+  animation: float-up 2.4s ease-out forwards;
+}
+
+@keyframes pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(250, 204, 21, 0);
+  }
+}
+.turn-ring {
+  animation: pulse-ring 1.4s ease-in-out infinite;
+  outline: 2px solid #facc15;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.pop {
+  animation: pop 0.2s ease-out both;
+}
+
+input[type='range'] {
+  accent-color: #facc15;
+}
+
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 4px);
+}
