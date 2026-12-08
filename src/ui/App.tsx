@@ -3,19 +3,23 @@ import { SuitSprite } from './Card';
 import { Toast } from './common';
 import { Home } from './Home';
 import { Lobby } from './Lobby';
-import { setUrlRoom } from './session';
+import { forgetJoinedRoom, setUrlRoom } from './session';
 import type { Session } from './session';
 import { Table } from './Table';
 import { useRoom } from './useRoom';
+import { useWakeLock } from './useWakeLock';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [exitError, setExitError] = useState<string | null>(null);
   const { room, reactions, toast, fatal, status } = useRoom(session);
+  // online: keep the screen on so the phone doesn't sleep and drop the link
+  useWakeLock(!!session && session.kind !== 'offline');
 
   const leave = useCallback(() => {
     session?.conn.leave();
     setUrlRoom(null);
+    forgetJoinedRoom();
     setSession(null);
   }, [session]);
 

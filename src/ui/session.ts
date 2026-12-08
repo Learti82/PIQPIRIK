@@ -101,10 +101,34 @@ export async function resumeHost(name: string, code: string): Promise<Session | 
   return null;
 }
 
+const JOINED_KEY = 'pishpirik-joined';
+
+/** The room this tab last joined as a player (survives a page reload, not a new tab). */
+export function joinedRoom(): string | null {
+  try {
+    return sessionStorage.getItem(JOINED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function forgetJoinedRoom() {
+  try {
+    sessionStorage.removeItem(JOINED_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function joinRoom(name: string, code: string): Promise<Session> {
   const client = new RoomClient(transport(), code, name, clientId());
   await client.connect();
   setUrlRoom(code);
+  try {
+    sessionStorage.setItem(JOINED_KEY, code);
+  } catch {
+    /* ignore */
+  }
   return { kind: 'client', conn: client, code, client };
 }
 

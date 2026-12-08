@@ -75,6 +75,7 @@ export function Lobby({ room, conn, onLeave }: { room: RoomView; conn: RoomConne
           <p className="truncate font-medium">
             {s.name ?? <span className="text-white/40">Bosh · bot</span>}
             {s.host && <span className="ml-1 text-xs text-yellow-300">★ host</span>}
+            {s.away && <span className="ml-1 text-xs text-red-300">jashtë</span>}
           </p>
           <p className="text-[11px] text-white/40">Vendi {seat + 1}</p>
         </div>
@@ -83,7 +84,7 @@ export function Lobby({ room, conn, onLeave }: { room: RoomView; conn: RoomConne
             Çohu
           </button>
         ) : (
-          !s.name && (
+          (!s.name || s.away) && (
             <button className="rounded-lg bg-white/15 px-2.5 py-1 text-sm hover:bg-white/25" onClick={() => conn.send({ t: 'sit', seat })}>
               Ulu këtu
             </button>

@@ -72,9 +72,18 @@ Si parazgjedhje përdoret cloud-i publik falas i PeerJS. Nëse do serverin tënd
 - Shfletuesi që krijon dhomën është **hosti**: ka pakon e letrave, kontrollon çdo lëvizje dhe u dërgon të tjerëve gjendjen. ID-ja e tij në PeerJS është `pishpirik-KODI`.
 - Klientët dërgojnë vetëm qëllime (`luaj letrën X`, `prit`, `chat`) dhe vizatojnë atë që u dërgon hosti.
 - **Informacioni i fshehur:** secili merr vetëm letrat e veta. Për të tjerët vjen vetëm numri i letrave. Letrat e mbyllura të tavolinës nuk dërgohen kurrë para fundit të raundit.
-- **Heartbeat:** çdo 3 sekonda. Pas ~10 sekondash pa sinjal, lojtari konsiderohet i shkëputur dhe **një bot luan për të**.
-- **Rikthimi:** hyr sërish në dhomë me **të njëjtin pseudonim** dhe e merr vendin mbrapsht. Klienti provon vetë të rilidhet për ~1 minutë.
-- **Nëse hosti rifreskon faqen:** loja ruhet në `localStorage` dhe dhoma rihapet automatikisht (deri në 3 orë).
+- **Heartbeat:** klienti dërgon sinjal çdo 3 sekonda.
+  - Pas ~15 sekondash pa sinjal, lojtari shënohet "jashtë" dhe **një bot luan për të**.
+  - Në dhomë (para lojës), vendi i mbahet 2 minuta.
+- **Rikthimi automatik:** klienti nuk dorëzohet kurrë.
+  - Provon vazhdimisht të rilidhet.
+  - Rilidhet menjëherë kur kthehesh te shfletuesi (zhbllokon telefonin, kalon nga WhatsApp) ose kur kthehet interneti.
+  - Rifreskimi i faqes të kthen vetë në lojë, pa klikuar asgjë.
+- **Nga një skedë/pajisje tjetër:** hyr me **të njëjtin pseudonim** dhe e merr vendin mbrapsht, pasi lidhja e vjetër të ketë heshtur për 5 sekonda.
+- **Ekrani nuk fiket** gjatë lojës online (Wake Lock), sepse ekrani i fikur e ngrin faqen dhe e prish lidhjen.
+- **Nëse telefoni i hostit fiket për pak:** kur kthehet, hosti nuk i nxjerr të gjithë nga loja.
+- **Nëse hosti rifreskon faqen:** loja ruhet në `localStorage` dhe dhoma rihapet automatikisht (deri në 3 orë). Lojtarët rilidhen vetë.
+- **Shikuesit** mund të zënë vendin e një boti gjatë lojës.
 - **Kufizim:** nëse hosti e mbyll skedën, loja ndalet për të gjithë.
 
 ## Rregullat (përmbledhje)

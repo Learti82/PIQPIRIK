@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HostMsg, RoomView } from './protocol';
 import { RoomClient } from './client';
 import { memoryTransport } from './memoryTransport';
@@ -23,6 +23,7 @@ function track(conn: RoomConnection) {
   return state;
 }
 
+RoomClient.nameRetryDelayMs = 30;
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   cleanups.splice(0).forEach((f) => f());
@@ -143,6 +144,82 @@ describe('room host/client', () => {
     // a different person can't steal a connected nickname
     const imp = new RoomClient(tr, 'ABCDE', 'Bledi', 'id-imp');
     await expect(imp.connect()).rejects.toThrow('i zënë');
+  });
+
+  it('reconnecting while the host still holds the old link keeps the seat (lobby and game)', async () => {
+    const { tr, hostConn, hs, clients } = await setup();
+    clients[0].c.send({ t: 'sit', seat: 1 });
+    await until(() => hs.room!.seats[1].name === 'Ana');
+    // same tab opens a new link before the host noticed the old one died
+    const again = new RoomClient(tr, 'ABCDE', 'Ana', 'id-Ana');
+    await again.connect();
+    cleanups.push(() => again.leave());
+    const s = track(again);
+    await until(() => s.room !== null);
+    expect(s.room!.you.seat).toBe(1);
+    expect(hs.room!.seats[1]).toMatchObject({ name: 'Ana', away: false });
+
+    hostConn.send({ t: 'sit', seat: 0 });
+    hostConn.send({ t: 'start' });
+    await until(() => s.room?.stage === 'game');
+    const again2 = new RoomClient(tr, 'ABCDE', 'Ana', 'id-Ana');
+    await again2.connect();
+    cleanups.push(() => again2.leave());
+    const s2 = track(again2);
+    await until(() => s2.room?.game != null);
+    expect(s2.room!.you.seat).toBe(1);
+    expect(hs.room!.seats[1].bot).toBe(false);
+  });
+
+  it('lobby: a short disconnect keeps the seat; coming back restores it', async () => {
+    const { tr, hs, clients } = await setup();
+    clients[1].c.send({ t: 'sit', seat: 3 });
+    await until(() => hs.room!.seats[3].name === 'Bledi');
+    clients[1].c.leave();
+    await until(() => hs.room!.seats[3].away);
+    expect(hs.room!.seats[3].name).toBe('Bledi');
+    // back from another tab with the same nickname
+    const b = new RoomClient(tr, 'ABCDE', 'Bledi', 'id-other-tab');
+    await b.connect();
+    cleanups.push(() => b.leave());
+    const sb = track(b);
+    await until(() => sb.room !== null);
+    expect(sb.room!.you.seat).toBe(3);
+    expect(hs.room!.seats[3].away).toBe(false);
+  });
+
+  it('a nickname whose old link went silent can be taken over (page reloaded elsewhere)', async () => {
+    const { tr, hs, clients } = await setup();
+    clients[2].c.send({ t: 'sit', seat: 2 });
+    await until(() => hs.room!.seats[2].name === 'Cima');
+    // the old page is frozen: it stops talking but the link is not closed
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 6000);
+      const c = new RoomClient(tr, 'ABCDE', 'Cima', 'id-new-tab');
+      await c.connect();
+      cleanups.push(() => c.leave());
+      const sc = track(c);
+      await until(() => sc.room !== null);
+      expect(sc.room!.you.seat).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('host waking up from a frozen tab does not drop everybody', async () => {
+    const { host, hs, clients } = await setup();
+    clients[0].c.send({ t: 'sit', seat: 1 });
+    await until(() => hs.room!.seats[1].name === 'Ana');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 60000); // host phone was locked for a minute
+      (host as unknown as { checkHeartbeats(): void }).checkHeartbeats();
+      expect(hs.room!.seats[1].away).toBe(false);
+      expect(hs.room!.spectators).toContain('Bledi');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('client reconnects automatically when the link drops', async () => {

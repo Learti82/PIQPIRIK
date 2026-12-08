@@ -7,7 +7,7 @@ import { normalizeCode } from '../net/transport';
 import { Button } from './common';
 import { CardView } from './Card';
 import { RulesText } from './Rules';
-import { createRoom, errorText, isLocalMode, joinRoom, resumeHost, roomFromUrl, setUrlRoom, startOffline } from './session';
+import { createRoom, errorText, isLocalMode, joinedRoom, joinRoom, resumeHost, roomFromUrl, setUrlRoom, startOffline } from './session';
 import type { Session } from './session';
 
 const LEVEL_KEY = 'pishpirik-bot-level';
@@ -33,9 +33,16 @@ export function Home({ onSession, initialError }: { onSession: (s: Session) => v
     resumeHost(cleanName, invited)
       .then((s) => {
         if (s) onSession(s);
-        else setBusy(null);
+        else if (joinedRoom() === invited) {
+          // this tab was playing in this room before the reload → straight back in
+          setBusy('Duke u rikthyer në lojë…');
+          return joinRoom(cleanName, invited).then(onSession);
+        } else setBusy(null);
       })
-      .catch(() => setBusy(null));
+      .catch((e) => {
+        setError(errorText(e));
+        setBusy(null);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

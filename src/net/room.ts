@@ -1,7 +1,7 @@
 import { chooseCard, chooseCut } from '../bot/bot';
 import { cutterOf, makeView, newGame, randomSeed, reducer, validate } from '../engine';
 import type { GameAction, GameState, Seat } from '../engine';
-import { DROP_AFTER_MS } from './protocol';
+import { DROP_AFTER_MS, LOBBY_GRACE_MS, TAKEOVER_SILENCE_MS } from './protocol';
 import type { ChatMsg, ClientMsg, HostMsg, RoomSettings, RoomView, SeatView } from './protocol';
 import { store } from './storage';
 import type { Conn, HostTransport } from './transport';
@@ -18,6 +18,8 @@ interface Member {
   conn: Conn | null;
   connected: boolean;
   lastSeen: number;
+  /** when the player went away (for the lobby grace period) */
+  awaySince: number;
 }
 
 /** A local or remote connection the UI talks to – same interface for host, client and offline. */
@@ -77,6 +79,7 @@ export class RoomHost {
   private localListeners = new Set<(m: HostMsg) => void>();
   private botDelay: [number, number];
   private destroyed = false;
+  private lastCheck = Date.now();
 
   constructor(private opts: RoomHostOptions) {
     this.code = opts.code;
@@ -89,6 +92,7 @@ export class RoomHost {
       conn: null,
       connected: true,
       lastSeen: Date.now(),
+      awaySince: 0,
     });
     if (opts.restore) this.restore(opts.restore);
     opts.transport?.onConnection((conn) => this.accept(conn));
@@ -164,8 +168,8 @@ export class RoomHost {
       .trim()
       .slice(0, 16);
     const clientId = String(rawId ?? '').slice(0, 64);
-    const fail = (message: string) => {
-      conn.send({ t: 'error', message, fatal: true } satisfies HostMsg);
+    const fail = (message: string, code?: 'name-taken') => {
+      conn.send({ t: 'error', message, fatal: true, code } satisfies HostMsg);
       setTimeout(() => conn.close(), 300);
       return null;
     };
@@ -173,27 +177,39 @@ export class RoomHost {
     if (clientId === this.opts.hostClientId) return fail('Ke hapur të njëjtën dhomë dy herë');
     const lower = name.toLowerCase();
     let m = this.members.get(clientId);
+    let stale: Conn | null = null;
     if (m) {
-      // same tab reconnecting
-      m.conn?.close();
+      // same tab reconnecting – detach the old link first so closing it doesn't count as leaving
+      stale = m.conn;
       m.name = name;
     } else {
       const clash = [...this.members.values()].find((x) => x.name.toLowerCase() === lower);
-      if (clash && clash.connected) return fail(`Emri "${name}" është i zënë në këtë dhomë`);
+      if (clash && clash.connected) {
+        if (Date.now() - clash.lastSeen < TAKEOVER_SILENCE_MS) {
+          return fail(`Emri "${name}" është i zënë në këtë dhomë`, 'name-taken');
+        }
+        // the old connection is dead (e.g. the page was reloaded in another tab) → take it over
+        stale = clash.conn;
+        clash.conn = null;
+        clash.connected = false;
+      }
       if (clash) {
         // rejoin with the same nickname → reclaim the seat from the bot
         this.members.delete(clash.clientId);
         if (clash.seat !== null) this.seats[clash.seat] = clientId;
         m = { ...clash, clientId };
       } else {
-        m = { clientId, name, seat: null, conn, connected: true, lastSeen: Date.now() };
+        m = { clientId, name, seat: null, conn, connected: true, lastSeen: Date.now(), awaySince: 0 };
       }
       this.members.set(clientId, m);
     }
+    const wasAway = !m.connected;
     m.conn = conn;
     m.connected = true;
     m.lastSeen = Date.now();
-    this.systemChat(`${name} hyri në dhomë`);
+    m.awaySince = 0;
+    stale?.close();
+    if (wasAway || !stale) this.systemChat(`${name} ${m.seat !== null && wasAway ? 'u kthye' : 'hyri në dhomë'}`);
     this.changed();
     return clientId;
   }
@@ -202,27 +218,39 @@ export class RoomHost {
     if (!m.connected) return;
     m.connected = false;
     m.conn = null;
-    if (this.stage === 'lobby') {
-      // nothing to protect yet – free the seat
-      if (m.seat !== null) this.seats[m.seat] = null;
+    m.awaySince = Date.now();
+    if (m.seat === null) {
       this.members.delete(m.clientId);
       this.systemChat(`${m.name} doli`);
+    } else if (this.stage === 'lobby') {
+      // keep the seat for a while – people step away to share the link, lock the phone, …
+      this.systemChat(`${m.name} u shkëput – vendi i mbahet`);
     } else {
-      this.systemChat(
-        m.seat !== null ? `${m.name} u shkëput – një bot luan për të deri sa të kthehet` : `${m.name} doli`,
-      );
-      if (m.seat === null) this.members.delete(m.clientId);
+      this.systemChat(`${m.name} u shkëput – një bot luan për të deri sa të kthehet`);
     }
     this.changed();
   }
 
   private checkHeartbeats() {
     const now = Date.now();
-    for (const m of this.members.values()) {
+    const gap = now - this.lastCheck;
+    this.lastCheck = now;
+    if (gap > 5000) {
+      // this tab was frozen (phone screen off, app in background): the silence was ours,
+      // not theirs – give everyone a fresh start instead of dropping the whole table
+      for (const m of this.members.values()) if (m.connected) m.lastSeen = now;
+      return;
+    }
+    for (const m of [...this.members.values()]) {
       if (m.conn && m.connected && now - m.lastSeen > DROP_AFTER_MS) {
         const conn = m.conn;
         this.dropMember(m);
         conn.close();
+      } else if (this.stage === 'lobby' && !m.connected && m.awaySince && now - m.awaySince > LOBBY_GRACE_MS) {
+        if (m.seat !== null) this.seats[m.seat] = null;
+        this.members.delete(m.clientId);
+        this.systemChat(`${m.name} doli`);
+        this.changed();
       }
     }
   }
@@ -383,7 +411,7 @@ export class RoomHost {
       }
       return {
         name: m.name,
-        bot: !m.connected,
+        bot: !m.connected && this.stage === 'game',
         away: !m.connected,
         host: m.clientId === this.opts.hostClientId,
       };
@@ -463,7 +491,7 @@ export class RoomHost {
         this.members.get(s.clientId)!.seat = seat;
       } else {
         // remote players are "away" until they reconnect (bots fill in meanwhile)
-        this.members.set(s.clientId, { clientId: s.clientId, name: s.name, seat, conn: null, connected: false, lastSeen: 0 });
+        this.members.set(s.clientId, { clientId: s.clientId, name: s.name, seat, conn: null, connected: false, lastSeen: 0, awaySince: Date.now() });
       }
       this.seats[seat] = s.clientId;
     });

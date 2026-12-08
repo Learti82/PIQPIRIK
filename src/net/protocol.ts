@@ -65,8 +65,13 @@ export type HostMsg =
   | { t: 'room'; room: RoomView }
   | { t: 'react'; reaction: Reaction }
   | { t: 'pong'; ts: number }
-  | { t: 'error'; message: string; fatal?: boolean };
+  | { t: 'error'; message: string; fatal?: boolean; code?: 'name-taken' };
 
 export const REACTIONS = ['👍', '😂', '😮', '😡', '🔥', '👏', '😭', '🤝'];
 export const HEARTBEAT_MS = 3000;
-export const DROP_AFTER_MS = 10000;
+/** No sign of life for this long → the player is "away" and a bot plays for them. */
+export const DROP_AFTER_MS = 15000;
+/** A nickname can be taken over by a new connection once the old one has been silent this long. */
+export const TAKEOVER_SILENCE_MS = 5000;
+/** In the lobby, a disconnected player's seat is kept this long before it is freed. */
+export const LOBBY_GRACE_MS = 120000;

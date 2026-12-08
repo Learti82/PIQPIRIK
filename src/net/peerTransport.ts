@@ -100,9 +100,21 @@ export const peerTransport: TransportFactory = {
       dc.on('open', () => onConn?.(wrap(dc)));
     });
     // keep the room registered on the broker if the signalling socket drops
-    peer.on('disconnected', () => {
-      if (!peer.destroyed) setTimeout(() => !peer.destroyed && peer.reconnect(), 1000);
-    });
+    // (happens a lot on phones when the screen turns off or the app goes to the background)
+    const rejoinBroker = () => {
+      if (!peer.destroyed && peer.disconnected) {
+        try {
+          peer.reconnect();
+        } catch {
+          /* try again on the next event */
+        }
+      }
+    };
+    peer.on('disconnected', () => setTimeout(rejoinBroker, 1000));
+    const onPage = () => document.visibilityState !== 'hidden' && rejoinBroker();
+    document.addEventListener('visibilitychange', onPage);
+    window.addEventListener('online', onPage);
+    const brokerTimer = setInterval(rejoinBroker, 10000);
     peer.on('error', () => {
       /* per-connection errors are handled by the connections themselves */
     });
@@ -111,6 +123,9 @@ export const peerTransport: TransportFactory = {
         onConn = cb;
       },
       destroy() {
+        clearInterval(brokerTimer);
+        document.removeEventListener('visibilitychange', onPage);
+        window.removeEventListener('online', onPage);
         peer.destroy();
       },
     };

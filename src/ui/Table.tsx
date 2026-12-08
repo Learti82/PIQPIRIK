@@ -484,6 +484,19 @@ export function Table({
           <div className="pb-2">
             <SeatBadge seat={seatAt(0)} pos={0} room={room} g={g} reactions={reactions} />
             <p className="text-center text-xs text-white/60">Po e shikon lojën</p>
+            <div className="mt-1 flex flex-wrap justify-center gap-1">
+              {([0, 1, 2, 3] as Seat[])
+                .filter((s) => room.seats[s].bot)
+                .map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => conn.send({ t: 'sit', seat: s })}
+                    className="rounded-lg bg-yellow-400 px-2 py-1 text-xs font-semibold text-slate-900"
+                  >
+                    Zër vendin e {room.seats[s].name ?? 'Botit'}
+                  </button>
+                ))}
+            </div>
           </div>
         ) : (
           <div className="flex items-end justify-center px-2 pb-3" style={{ minHeight: 'calc(var(--card-lg) * 1.5)' }}>
@@ -540,9 +553,9 @@ export function Table({
             'Lidhja u ndërpre – duke u rilidhur…'
           ) : (
             <span>
-              Lidhja me hostin humbi.{' '}
+              Nuk po lidhemi me hostin – po provojmë vazhdimisht. A e ka hosti lojën hapur?{' '}
               <button className="underline" onClick={() => location.reload()}>
-                Provo përsëri
+                Rifresko
               </button>
             </span>
           )}
