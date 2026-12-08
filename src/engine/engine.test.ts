@@ -6,7 +6,9 @@ import {
   cardPoints,
   cutterOf,
   deckForRound,
+  basraPoints,
   isCapture,
+  makeView,
   matchWinner,
   newDeck,
   newGame,
@@ -149,7 +151,7 @@ describe('basra', () => {
   it('same rank on a single card = 10', () => {
     expect(basraValue(c('7S'), up('7H'))).toBe(10);
     const s = play(custom({ hands: [['2H'], ['7S'], ['3H'], ['4H']], pile: up('7H'), turn: 1 }), 1, '7S');
-    expect(s.basras).toEqual([{ seat: 1, team: 1, points: 10, card: c('7S') }]);
+    expect(s.basras).toEqual([{ seat: 1, team: 1, points: 10, card: c('7S'), cancelled: false, cancels: false }]);
     const ev = s.events.find((e) => e.type === 'capture');
     expect(ev && ev.type === 'capture' && ev.basra).toBe(10);
   });
@@ -178,6 +180,133 @@ describe('basra', () => {
     s = play(s, 1, 'QH');
     expect(s.basras).toHaveLength(1);
     expect(s.basras[0].team).toBe(1);
+  });
+});
+
+describe('baster mbi baster (counter-basra)', () => {
+  // seat 0 (team 0) basras, then seat 1 (team 1) basras back
+  const twoBasras = () => {
+    let s = custom({
+      hands: [['QS', '4C', '9D'], ['QH', '5C', '9H'], ['3H', '6C', '8D'], ['4H', '7C', '8S']],
+      pile: up('QD'),
+      turn: 0,
+    });
+    s = play(s, 0, 'QS'); // team 0: baster +10
+    s = play(s, 1, '5C'); // thrown on the empty table
+    s = play(s, 2, '6C');
+    s = play(s, 3, '7C');
+    s = play(s, 0, '4C'); // pile: 5C 6C 7C 4C
+    return s;
+  };
+
+  it('an opponent basra cancels the earlier +10 and scores nothing itself', () => {
+    let s = custom({
+      hands: [['QS', '4C'], ['QH', '5C'], ['3H', '6C'], ['4H', '7C']],
+      pile: up('QD'),
+      turn: 0,
+    });
+    s = play(s, 0, 'QS'); // team 0 basra on QD → +10
+    expect(s.basras.map(basraPoints)).toEqual([10]);
+    s = play(s, 1, '5C'); // team 1 throws on empty table
+    s = play(s, 2, '3H'); // team 0 places
+    s = play(s, 3, '4H'); // team 1 places
+    expect(s.basras).toHaveLength(1);
+    // now a fresh single card and the opponent basras it
+    let t = custom({
+      hands: [['8C'], ['8D'], ['2H'], ['3S']],
+      pile: [],
+      turn: 0,
+    });
+    t = { ...t, basras: s.basras };
+    t = play(t, 0, '8C'); // team 0 throws on empty table
+    t = play(t, 1, '8D'); // team 1 basra → cancels team 0's +10
+    expect(t.basras).toHaveLength(2);
+    expect(t.basras[0].cancelled).toBe(true);
+    expect(t.basras[1].cancels).toBe(true);
+    expect(t.basras.map(basraPoints)).toEqual([0, 0]);
+    const ev = t.events.find((e) => e.type === 'capture');
+    expect(ev && ev.type === 'capture' && ev.cancels).toBe(true);
+  });
+
+  it('without an earlier opposing basra it is a normal +10', () => {
+    const s = twoBasras();
+    expect(s.basras.map(basraPoints)).toEqual([10]);
+  });
+
+  it('a partner’s basra does not cancel; after a cancel the next basra scores again', () => {
+    let s = custom({ hands: [['7C', 'KC'], ['7D', 'KD'], ['7H', 'KH'], ['2S', '3S']], pile: up('7S'), turn: 0 });
+    s = play(s, 0, '7C'); // team 0: +10
+    s = play(s, 1, '7D'); // placed on empty table
+    s = play(s, 2, '7H'); // team 0 (partner) basra: +10, no cancel
+    expect(s.basras.map(basraPoints)).toEqual([10, 10]);
+    s = play(s, 3, '2S'); // placed
+    s = play(s, 0, 'KC'); // placed on 2S
+    s = play(s, 1, 'KD'); // capture of 2 cards, not a basra
+    expect(s.basras).toHaveLength(2);
+    s = play(s, 2, 'KH'); // empty table
+    s = play(s, 3, '3S'); // no basra
+    expect(s.basras.map(basraPoints)).toEqual([10, 10]);
+
+    // team 1 basras: cancels team 0's most recent one only
+    const b = [...s.basras];
+    let t = custom({ hands: [['5C', '9C'], ['5D', '9D'], ['5H', '2D'], ['5S', '3D']], pile: [], turn: 0 });
+    t = { ...t, basras: b };
+    t = play(t, 0, '5C');
+    t = play(t, 1, '5D'); // team 1 basra → cancels one of team 0's
+    expect(t.basras.map(basraPoints)).toEqual([10, 0, 0]);
+    t = play(t, 2, '5H'); // empty table
+    t = play(t, 3, '5S'); // team 1 basra again → cancels team 0's remaining one
+    expect(t.basras.map(basraPoints)).toEqual([0, 0, 0, 0]);
+    t = play(t, 0, '9C'); // empty table
+    t = play(t, 1, '9D'); // team 0 has nothing left to cancel → +10
+    expect(t.basras.map(basraPoints)).toEqual([0, 0, 0, 0, 10]);
+  });
+
+  it('J on J (25) is cancelled in full by an opponent basra', () => {
+    let s = custom({ hands: [['JS', '6C'], ['6D', '2C'], ['3H', '4D'], ['4H', '5D']], pile: up('JH'), turn: 0 });
+    s = play(s, 0, 'JS'); // +25
+    s = play(s, 1, '2C'); // thrown on the empty table
+    expect(s.basras.map(basraPoints)).toEqual([25]);
+    s = play(s, 2, '3H');
+    s = play(s, 3, '4H');
+    s = play(s, 0, '6C'); // pile: 2C 3H 4H 6C
+    let t = custom({ hands: [['6S'], ['6H'], ['2D'], ['3D']], pile: [], turn: 0 });
+    t = { ...t, basras: s.basras };
+    t = play(t, 0, '6S');
+    t = play(t, 1, '6H');
+    expect(t.basras.map(basraPoints)).toEqual([0, 0]);
+  });
+});
+
+describe('letrat e para – the first face-down cards', () => {
+  it('only the team that takes them can see them', () => {
+    let s = reducer(newGame({ seed: 11, firstDealer: 0 }), { type: 'CUT', seat: 3, position: 20 });
+    const hidden = s.pile.filter((p) => !p.faceUp).map((p) => p.card.id).sort();
+    // play until the first capture
+    while (s.captured[0].length + s.captured[1].length === 0) s = play(s, s.turn, s.hands[s.turn][0].id);
+    const team = s.captured[0].length ? 0 : 1;
+    const seats = [0, 1, 2, 3] as Seat[];
+    for (const seat of seats) {
+      const v = makeView(s, seat, false);
+      const ev = v.events.find((e) => e.type === 'capture');
+      if (seat % 2 === team) {
+        expect(v.secretCards.map((x) => x.id).sort()).toEqual(hidden);
+        expect(ev && ev.type === 'capture' && ev.taken.every((x) => x !== null)).toBe(true);
+      } else {
+        expect(v.secretCards).toEqual([]);
+        expect(ev && ev.type === 'capture' && ev.taken.filter((x) => x === null)).toHaveLength(3);
+        for (const id of hidden) {
+          const leaked = JSON.stringify({ ...v, roundCaptured: null }).includes(`"id":"${id}"`);
+          const publiclyKnown = v.myHand.some((x) => x.id === id) || (v.played ?? []).some((p) => p.card.id === id);
+          expect(leaked && !publiclyKnown).toBe(false);
+        }
+      }
+    }
+    // knownPoints differ: the taking team counts its secret cards, opponents don't
+    const own = makeView(s, team as Seat, false).knownPoints[team];
+    const opp = makeView(s, (team + 1) as Seat, false).knownPoints[team];
+    const secretPts = s.captured[team].filter((x) => x.hidden).reduce((a, x) => a + cardPoints(x.card), 0);
+    expect(own - opp).toBe(secretPts);
   });
 });
 
@@ -248,8 +377,11 @@ describe('scoring', () => {
     const r = scoreRound({
       captured: [d.slice(0, 30), d.slice(30)],
       basras: [
-        { seat: 0, team: 0, points: 10, card: c('5S') },
-        { seat: 3, team: 1, points: 25, card: c('JS') },
+        { seat: 0, team: 0, points: 10, card: c('5S'), cancelled: false, cancels: false },
+        { seat: 3, team: 1, points: 25, card: c('JS'), cancelled: false, cancels: false },
+        // cancelled pair: neither scores
+        { seat: 1, team: 1, points: 10, card: c('6S'), cancelled: true, cancels: false },
+        { seat: 2, team: 0, points: 10, card: c('6H'), cancelled: false, cancels: true },
       ],
     });
     expect(r.teams[0].basra).toBe(10);
@@ -291,7 +423,7 @@ describe('full random games', () => {
           }
         } else if (s.phase === 'roundEnd') {
           const r = s.history[s.history.length - 1];
-          const basra = s.basras.reduce((a, b) => a + b.points, 0);
+          const basra = s.basras.reduce((a, b) => a + basraPoints(b), 0);
           expect(r.teams[0].cardCount + r.teams[1].cardCount).toBe(52);
           expect(r.teams[0].total + r.teams[1].total).toBe((r.majorityBurned ? 22 : 25) + basra);
           const prevDealer = s.dealer;

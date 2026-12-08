@@ -1,7 +1,7 @@
 import type { PlayerView, RoundResult, Team } from '../engine';
 import type { RoomView } from '../net/protocol';
 import type { RoomConnection } from '../net/room';
-import { Button, Modal, TEAM_TEXT, teamLabel } from './common';
+import { BasraChip, Button, Modal, TEAM_TEXT, teamLabel } from './common';
 
 function Breakdown({ r, myTeam }: { r: RoundResult; myTeam: Team | null }) {
   const rows: [string, (t: 0 | 1) => number | string][] = [
@@ -81,15 +81,12 @@ export function RoundSummary({ g, room, conn }: { g: PlayerView; room: RoomView;
           </p>
         )}
         {g.basras.length > 0 && (
-          <p>
-            Basterë:{' '}
+          <div className="flex flex-wrap items-center gap-1">
+            <span>Basterë:</span>
             {g.basras.map((b, i) => (
-              <span key={i}>
-                {i > 0 && ', '}
-                {room.seats[b.seat].name ?? 'Bot'} +{b.points}
-              </span>
+              <BasraChip key={i} b={b} name={room.seats[b.seat].name ?? 'Bot'} />
             ))}
-          </p>
+          </div>
         )}
         <p>Synimi: {g.target} pikë.</p>
       </div>

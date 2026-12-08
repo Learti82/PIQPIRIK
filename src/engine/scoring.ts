@@ -11,6 +11,20 @@ export function cardPoints(card: Card): number {
   return p;
 }
 
+/** Points a basra actually scores (0 if cancelled or if it cancelled another). */
+export function basraPoints(b: Basra): number {
+  return b.cancelled || b.cancels ? 0 : b.points;
+}
+
+/** The opposing team's most recent basra that still counts (the one a new basra would cancel). */
+export function cancellableBasra(basras: readonly Basra[], team: 0 | 1): number {
+  for (let i = basras.length - 1; i >= 0; i--) {
+    const b = basras[i];
+    if (b.team !== team && basraPoints(b) > 0) return i;
+  }
+  return -1;
+}
+
 export const MAJORITY_POINTS = 3;
 export const ROUND_CARD_POINTS = 22; // 20 honours + 2♣ + 10♦ extra
 
@@ -31,7 +45,7 @@ export function scoreRound(input: RoundScoreInput): {
     const twoClubs = cards.some((c) => c.id === '2C') ? 1 : 0;
     const tenDiamonds = cards.some((c) => c.id === '10D') ? 1 : 0;
     const majority = !majorityBurned && counts[t] > counts[1 - t] ? MAJORITY_POINTS : 0;
-    const basra = input.basras.filter((b) => b.team === t).reduce((s, b) => s + b.points, 0);
+    const basra = input.basras.filter((b) => b.team === t).reduce((s, b) => s + basraPoints(b), 0);
     const cardPointsSum = honours + twoClubs + tenDiamonds + majority;
     return {
       honours,

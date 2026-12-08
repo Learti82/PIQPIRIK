@@ -28,8 +28,13 @@ export interface CapturedCard {
 export interface Basra {
   seat: Seat;
   team: Team;
+  /** nominal value: 10, or 25 for J on J */
   points: 10 | 25;
   card: Card;
+  /** cancelled by a later basra of the opposing team → worth 0 */
+  cancelled: boolean;
+  /** this basra cancelled an earlier opposing basra → worth 0 itself */
+  cancels: boolean;
 }
 
 export type GamePhase = 'cut' | 'play' | 'roundEnd' | 'gameOver';
@@ -62,7 +67,17 @@ export interface RoundResult {
 
 export type GameEvent =
   | { seq: number; type: 'place'; seat: Seat; card: Card }
-  | { seq: number; type: 'capture'; seat: Seat; card: Card; taken: (Card | null)[]; basra: 0 | 10 | 25 }
+  | {
+      seq: number;
+      type: 'capture';
+      seat: Seat;
+      card: Card;
+      /** the captured pile (face-down cards are masked per viewer in the view) */
+      taken: PileCard[];
+      basra: 0 | 10 | 25;
+      /** the basra cancelled the opponents' last basra instead of scoring */
+      cancels: boolean;
+    }
   | { seq: number; type: 'deal'; dealNo: number }
   | { seq: number; type: 'cut'; seat: Seat }
   | { seq: number; type: 'roundEnd'; leftoverTo: Team | null; leftover: number };

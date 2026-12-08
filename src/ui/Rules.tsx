@@ -20,6 +20,14 @@ export function RulesText() {
         tjetër nuk është baster.
       </p>
       <p>
+        <b>Baster mbi baster:</b> nëse kundërshtari ka bërë baster dhe pastaj bën baster ekipi yt, kundërshtarit i hiqet basteri
+        (+10, ose +25 për J mbi J), por ti nuk merr asgjë. Nëse kundërshtari nuk ka baster, merr +10 normalisht.
+      </p>
+      <p>
+        <b>Letrat e para:</b> ekipi që merr grumbullin e parë (me 3 letrat e mbyllura) i sheh ato letra – të dy partnerët. Kundërshtarët
+        nuk i shohin deri në fund të raundit.
+      </p>
+      <p>
         <b>Fundi i raundit:</b> letrat e mbetura i merr ekipi që mori i fundit. Pikët: A, K, Q, J, 10 = 1 pikë secila; 2♣ = 1; 10♦ = +1
         (gjithsej 2); shumica e letrave (27+) = 3 pikë (në 26–26 digjen). Gjithsej 25 pikë + basterët.
       </p>

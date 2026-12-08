@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { RANKS, SUITS } from '../engine';
+import { basraPoints, RANKS, SUITS } from '../engine';
 import type { Card, PlayerView, Seat, Team } from '../engine';
 import { MAX_CUT, MIN_CUT } from '../engine/rules';
 import type { Reaction, RoomView } from '../net/protocol';
@@ -9,7 +9,7 @@ import type { RoomConnection } from '../net/room';
 import type { ClientStatus } from '../net/client';
 import { CardLabel, CardView, SUIT_CHAR } from './Card';
 import { ChatPanel } from './Chat';
-import { Button, Modal, TEAM_TEXT, teamLabel } from './common';
+import { BasraChip, Button, Modal, TEAM_TEXT, teamLabel } from './common';
 import { SettingsPanel } from './Lobby';
 import { GameOver, RoundSummary } from './RoundSummary';
 import { RulesText } from './Rules';
@@ -42,7 +42,7 @@ interface CaptureFx {
 function useTableFx(g: PlayerView) {
   const lastSeq = useRef(g.eventSeq);
   const [capture, setCapture] = useState<CaptureFx | null>(null);
-  const [baster, setBaster] = useState<{ key: number; seat: Seat; points: number } | null>(null);
+  const [baster, setBaster] = useState<{ key: number; seat: Seat; points: number; cancels: boolean } | null>(null);
   const [placed, setPlaced] = useState<{ seat: Seat; cardId: string } | null>(null);
   const [dealKey, setDealKey] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -64,7 +64,7 @@ function useTableFx(g: PlayerView) {
           setTimeout(() => setCapture((c) => (c && c.key === key ? null : c)), 1100),
         );
         if (e.basra) {
-          setBaster({ key, seat: e.seat, points: e.basra });
+          setBaster({ key, seat: e.seat, points: e.basra, cancels: e.cancels });
           timers.current.push(setTimeout(() => setBaster((b) => (b && b.key === key ? null : b)), 1900));
           try {
             navigator.vibrate?.([60, 40, 120]);
@@ -329,7 +329,7 @@ export function Table({
     conn.send({ t: 'play', cardId: card.id });
   };
 
-  const roundPoints = (t: Team) => g.knownPoints[t] + g.basras.filter((b) => b.team === t).reduce((a, b) => a + b.points, 0);
+  const roundPoints = (t: Team) => g.knownPoints[t] + g.basras.filter((b) => b.team === t).reduce((a, b) => a + basraPoints(b), 0);
   const turnName = room.seats[g.turn].name ?? 'Bot';
 
   const ScorePill = ({ t }: { t: Team }) => (
@@ -433,16 +433,31 @@ export function Table({
           {g.basras.length > 0 && (
             <div className="flex max-w-full flex-wrap justify-center gap-1">
               {g.basras.map((b, i) => (
-                <span key={i} className={`rounded-full bg-black/40 px-2 py-0.5 text-[10px] ${TEAM_TEXT[b.team]}`}>
-                  Baster {room.seats[b.seat].name ?? 'Bot'} +{b.points}
-                </span>
+                <BasraChip key={i} b={b} name={room.seats[b.seat].name ?? 'Bot'} />
+              ))}
+            </div>
+          )}
+          {g.secretCards.length > 0 && g.phase === 'play' && (
+            <div
+              className="flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white/80"
+              title="Letrat e mbyllura të tavolinës që i mori ekipi juaj – kundërshtarët nuk i shohin"
+            >
+              <span>👁 Letrat e para (vetëm ju):</span>
+              {g.secretCards.map((c) => (
+                <CardLabel key={c.id} card={c} />
               ))}
             </div>
           )}
           {fx.baster && (
             <div key={fx.baster.key} className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center">
               <span className="baster font-[Georgia,serif] text-5xl font-black text-yellow-300 sm:text-7xl">BASTER!</span>
-              <span className="baster text-3xl font-bold text-white">+{fx.baster.points}</span>
+              {fx.baster.cancels ? (
+                <span className="baster rounded-xl bg-black/60 px-3 py-1 text-center text-lg font-bold text-white [text-shadow:0_2px_4px_rgba(0,0,0,0.8)]">
+                  Ia anuloi basterin kundërshtarit
+                </span>
+              ) : (
+                <span className="baster text-3xl font-bold text-white">+{fx.baster.points}</span>
+              )}
             </div>
           )}
         </div>
@@ -646,7 +661,7 @@ export function Table({
                 <td className="py-1">Baster</td>
                 {([0, 1] as const).map((t) => (
                   <td key={t} className="py-1 text-right">
-                    {g.basras.filter((b) => b.team === t).reduce((a, b) => a + b.points, 0)}
+                    {g.basras.filter((b) => b.team === t).reduce((a, b) => a + basraPoints(b), 0)}
                   </td>
                 ))}
               </tr>
@@ -661,7 +676,8 @@ export function Table({
             </tbody>
           </table>
           <p className="mt-2 text-xs text-white/50">
-            Letrat e mbyllura të tavolinës zbulohen vetëm në fund të raundit. Shumica (3 pikë) llogaritet në fund.
+            Letrat e mbyllura të tavolinës i sheh vetëm ekipi që i merr; kundërshtarët i shohin në fund të raundit. Shumica
+            (3 pikë) llogaritet në fund.
             {g.lastCaptureTeam !== null && ` Mori i fundit: ${teamLabel(g.lastCaptureTeam)}.`}
           </p>
         </Modal>

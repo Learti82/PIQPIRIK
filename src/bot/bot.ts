@@ -1,4 +1,4 @@
-import { basraValue, cardPoints, isCapture, newDeck, nextSeat, partnerOf, RANKS } from '../engine';
+import { basraPoints, basraValue, cancellableBasra, cardPoints, isCapture, newDeck, nextSeat, partnerOf, RANKS } from '../engine';
 import type { Card, PlayerView, Rank, Seat } from '../engine';
 import { MAX_CUT, MIN_CUT } from '../engine/rules';
 
@@ -83,6 +83,7 @@ class Knowledge {
     view.myHand.forEach(add);
     (view.played ?? []).forEach((p) => add(p.card));
     view.pile.forEach(add);
+    view.secretCards.forEach(add); // the face-down cards my team took (partners see them)
     add(view.tableCard);
     add(view.dealerCard);
     this.unseen = newDeck().filter((c) => !seen.has(c.id));
@@ -114,8 +115,19 @@ class Knowledge {
   }
 }
 
+/**
+ * What a basra is worth to `team` right now: +value normally, or – if the
+ * opponents have a basra that counts – the points it takes away from them.
+ */
+function basraWorth(view: PlayerView, team: 0 | 1, value: number): number {
+  if (!value) return 0;
+  const idx = cancellableBasra(view.basras, team);
+  return idx >= 0 ? basraPoints(view.basras[idx]) : value;
+}
+
 function chooseHard(view: PlayerView, rnd: Rnd): string {
   const me = view.mySeat!;
+  const myTeam = (me % 2) as 0 | 1;
   const opp = nextSeat(me);
   const partner = partnerOf(me);
   const k = new Knowledge(view);
@@ -129,7 +141,7 @@ function chooseHard(view: PlayerView, rnd: Rnd): string {
     let score: number;
     if (isCapture(card, pile)) {
       const basra = basraValue(card, pile);
-      score = curValue + cardPoints(card) + CARD_WEIGHT + basra;
+      score = curValue + cardPoints(card) + CARD_WEIGHT + basraWorth(view, myTeam, basra);
       // the team that captures last also takes what is left on the table
       if (endgame) score += 0.5;
       if (card.rank === 'J' && !basra) {
@@ -148,7 +160,7 @@ function chooseHard(view: PlayerView, rnd: Rnd): string {
       const pOppCapture = 1 - (1 - pRank) * (1 - pJack * jackUse);
       score = -pOppCapture * afterValue;
       if (view.pile.length === 0) {
-        score -= pRank * (card.rank === 'J' ? 25 : 10); // basra risk
+        score -= pRank * basraWorth(view, (1 - myTeam) as 0 | 1, card.rank === 'J' ? 25 : 10); // basra risk
         // rule of thumb: only throw onto an empty table a rank with ≥3 already seen
         // (not counting the card being thrown) – then nobody can basra it
         const others = k.seen(card.rank) - 1;

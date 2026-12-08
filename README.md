@@ -102,6 +102,15 @@ Si parazgjedhje përdoret cloud-i publik falas i PeerJS. Nëse do serverin tënd
 
 **Baster:** në tavolinë ka vetëm 1 letër dhe lojtari tjetër e merr me të njëjtën letër. Vlen **10 pikë**. **J mbi J** vlen **25**. J mbi një letër tjetër është marrje e zakonshme.
 
+**Baster mbi baster:** nëse ekipi kundërshtar ka bërë baster në këtë raund dhe pastaj bën baster ekipi yt:
+
+- kundërshtarit i hiqet basteri i fundit (+10, ose +25 për J mbi J);
+- ti nuk merr asgjë për këtë baster.
+
+Nëse kundërshtari nuk ka baster që vlen, merr +10 normalisht.
+
+**Letrat e para:** ekipi që merr grumbullin e parë (me 3 letrat e mbyllura të prerjes) i sheh ato letra: të dy partnerët. Kjo është një avantazh. Kundërshtarët nuk i shohin deri në fund të raundit.
+
 **Fundi i raundit:** letrat që mbeten në tavolinë i merr ekipi që mori i fundit. Pikët:
 
 | Çka                                     | Pikë        |
@@ -123,12 +132,13 @@ Si parazgjedhje përdoret cloud-i publik falas i PeerJS. Nëse do serverin tënd
    - dileri kalon në të djathtë çdo raund;
    - dileri i parë zgjidhet rastësisht.
 2. Prerësi zgjedh sa letra ngre (8–44). Pakoja e re është: pjesa e dilerit sipër, pastaj pjesa e mbetur e prerësit, dhe letra e hapur e dilerit në fund.
-3. Letrat e mbyllura të tavolinës nuk ia tregohen askujt deri në fund të raundit, as kur merren. Pikët "live" llogariten vetëm nga letrat e njohura, dhe botët nuk i shohin.
+3. Letrat e mbyllura të tavolinës i sheh vetëm ekipi që i merr (edhe botët e atij ekipi). Për kundërshtarët ato zbulohen vetëm në fund të raundit, dhe pikët "live" të tyre llogariten pa to.
 4. Baster ka vetëm kur dikush ka hedhur në tavolinë bosh. 4 letrat fillestare nuk japin kurrë baster. Baster me letrën e fundit të raundit vlen.
 5. Nëse askush nuk merr asgjë gjatë raundit (praktikisht e pamundur), letrat e mbetura shkojnë te ekipi i dilerit.
 6. Nëse të dy ekipet kanë ≥151 dhe barazim të saktë, loja vazhdon edhe një raund.
 7. Paneli «Letrat e dalura» është i fikur si parazgjedhje dhe e ndez vetëm hosti. Kur është i fikur, lista e letrave të luajtura nuk u dërgohet fare klientëve.
-8. Vendi merret mbrapsht me të njëjtin pseudonim (pa dallim shkronjash të mëdha/vogla), për sa kohë një bot luan në atë vend.
+8. Baster mbi baster vlen vetëm brenda të njëjtit raund. Një baster anulon gjithmonë një baster të kundërshtarit, pavarësisht vlerës (10 ose 25). Nëse kundërshtari ka disa, anulohet më i fundit. Basteri që anuloi nuk mund të anulohet vetë, sepse vlen 0.
+9. Vendi merret mbrapsht me të njëjtin pseudonim (pa dallim shkronjash të mëdha/vogla), për sa kohë një bot luan në atë vend.
 
 ## Botët
 
@@ -158,7 +168,8 @@ src/
 
 Testet (`npm test`) mbulojnë:
 
-- rregullat e marrjes, basterin, J mbi J dhe marrjen e fundit;
+- rregullat e marrjes, basterin, J mbi J, baster mbi baster dhe marrjen e fundit;
+- letrat e para: i sheh vetëm ekipi që i merr;
 - 25 pikë për raund (22 në 26–26);
 - simulime të plota ndeshjesh;
 - forcën e botëve;

@@ -1,6 +1,6 @@
 import { mixSeed, newDeck, shuffle } from './deck';
 import { basraValue, cutterOf, isCapture, MAX_CUT, MIN_CUT, nextSeat, teamOf } from './rules';
-import { matchWinner, scoreRound } from './scoring';
+import { cancellableBasra, matchWinner, scoreRound } from './scoring';
 import type { Card, GameAction, GameEvent, GameState, NewGameOptions, Seat, Team } from './types';
 
 export const DEFAULT_TARGET = 151;
@@ -171,7 +171,16 @@ function playCard(state: GameState, seat: Seat, cardId: string): GameState {
   if (isCapture(card, state.pile)) {
     const team = teamOf(seat);
     const basra = basraValue(card, state.pile);
-    const taken = state.pile.map((p) => (p.faceUp ? p.card : null));
+    const taken = state.pile;
+    let basras = state.basras;
+    let cancels = false;
+    if (basra) {
+      // "baster mbi baster": a basra cancels the opponents' last basra and scores nothing itself
+      const idx = cancellableBasra(basras, team);
+      cancels = idx >= 0;
+      basras = basras.map((b, i) => (i === idx ? { ...b, cancelled: true } : b));
+      basras = [...basras, { seat, team, points: basra, card, cancelled: false, cancels }];
+    }
     const captured = [state.captured[0].slice(), state.captured[1].slice()] as GameState['captured'];
     captured[team].push(...state.pile.map((p) => ({ card: p.card, hidden: !p.faceUp })), { card, hidden: false });
     s = {
@@ -181,9 +190,9 @@ function playCard(state: GameState, seat: Seat, cardId: string): GameState {
       pile: [],
       captured,
       lastCaptureTeam: team,
-      basras: basra ? [...state.basras, { seat, team, points: basra, card }] : state.basras,
+      basras,
     };
-    s = withEvent(s, { type: 'capture', seat, card, taken, basra });
+    s = withEvent(s, { type: 'capture', seat, card, taken, basra, cancels });
   } else {
     s = { ...state, hands, played, pile: [...state.pile, { card, faceUp: true }] };
     s = withEvent(s, { type: 'place', seat, card });
