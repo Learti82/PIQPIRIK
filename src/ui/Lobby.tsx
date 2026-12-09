@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { BOT_LEVEL_LABEL } from '../bot/bot';
 import type { BotLevel } from '../bot/bot';
 import type { Seat } from '../engine';
-import type { RoomView } from '../net/protocol';
+import { BOT_SPEED_LABEL } from '../net/protocol';
+import type { BotSpeed, RoomView } from '../net/protocol';
+import { saveBotSpeed } from '../net/storage';
 import type { RoomConnection } from '../net/room';
 import { ChatPanel } from './Chat';
 import { Button, TEAM_BG, TEAM_TEXT, teamLabel } from './common';
@@ -23,6 +25,24 @@ export function SettingsPanel({ room, conn }: { room: RoomView; conn: RoomConnec
               className={`rounded-lg py-1.5 text-sm transition disabled:cursor-default ${room.settings.botLevel === l ? 'bg-yellow-400 font-semibold text-slate-900' : 'text-white/80 enabled:hover:bg-white/10'}`}
             >
               {BOT_LEVEL_LABEL[l]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="mb-1 text-sm text-white/70">Shpejtësia e botëve</p>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/30 p-1">
+          {(Object.keys(BOT_SPEED_LABEL) as BotSpeed[]).map((v) => (
+            <button
+              key={v}
+              disabled={!host}
+              onClick={() => {
+                saveBotSpeed(v);
+                conn.send({ t: 'settings', settings: { botSpeed: v } });
+              }}
+              className={`rounded-lg py-1.5 text-sm transition disabled:cursor-default ${(room.settings.botSpeed ?? 'normal') === v ? 'bg-yellow-400 font-semibold text-slate-900' : 'text-white/80 enabled:hover:bg-white/10'}`}
+            >
+              {BOT_SPEED_LABEL[v]}
             </button>
           ))}
         </div>

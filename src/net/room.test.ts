@@ -234,6 +234,47 @@ describe('room host/client', () => {
     await until(() => clients[0].s.room!.you.seat === null || clients[0].s.room!.you.seat === 2);
   });
 
+  it('a new game keeps counting events (so the table keeps animating after game 1)', async () => {
+    const host = new RoomHost({
+      code: null,
+      hostName: 'Solo',
+      hostClientId: 'solo',
+      settings: { botLevel: 'easy', showPlayed: false, target: 1 }, // first round ends the match
+      botDelay: [0, 0],
+    });
+    cleanups.push(() => host.destroy());
+    const conn = host.localConnection();
+    const s = track(conn);
+    host.startOffline();
+    const t = Date.now();
+    while (s.room!.game!.phase !== 'gameOver' && Date.now() - t < 5000) {
+      const g = s.room!.game!;
+      if (g.phase === 'cut' && g.cutter === 0) conn.send({ t: 'cut', position: 20 });
+      if (g.phase === 'play' && g.turn === 0) conn.send({ t: 'play', cardId: g.myHand[0].id });
+      await wait(2);
+    }
+    expect(s.room!.game!.phase).toBe('gameOver');
+    const before = s.room!.game!.eventSeq;
+    conn.send({ t: 'newGame' });
+    await until(() => s.room!.game!.phase === 'cut');
+    expect(s.room!.game!.scores).toEqual([0, 0]);
+    expect(s.room!.game!.eventSeq).toBeGreaterThanOrEqual(before);
+    // and it goes on growing in the new game
+    await until(() => s.room!.game!.phase === 'play' || s.room!.game!.cutter === 0);
+    if (s.room!.game!.phase === 'cut') conn.send({ t: 'cut', position: 20 });
+    await until(() => s.room!.game!.phase === 'play');
+    expect(s.room!.game!.eventSeq).toBeGreaterThan(before);
+  });
+
+  it('bot speed can be changed by the host only', async () => {
+    const { hostConn, hs, clients } = await setup();
+    clients[0].c.send({ t: 'settings', settings: { botSpeed: 'fast' } });
+    await wait(20);
+    expect(hs.room!.settings.botSpeed ?? 'normal').toBe('normal');
+    hostConn.send({ t: 'settings', settings: { botSpeed: 'slow' } });
+    await until(() => hs.room!.settings.botSpeed === 'slow');
+  });
+
   it('offline: plays a whole round against 3 bots with no network', async () => {
     const host = new RoomHost({
       code: null,

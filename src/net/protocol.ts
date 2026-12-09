@@ -1,8 +1,21 @@
 import type { BotLevel } from '../bot/bot';
 import type { PlayerView, Seat } from '../engine';
 
+export type BotSpeed = 'slow' | 'normal' | 'fast';
+
+export const BOT_SPEED_LABEL: Record<BotSpeed, string> = { slow: 'Ngadalë', normal: 'Normale', fast: 'Shpejt' };
+
+/** How long a bot "thinks" before playing, in ms. */
+export const BOT_DELAY: Record<BotSpeed, [number, number]> = {
+  slow: [2000, 3000],
+  normal: [1300, 2000],
+  fast: [700, 1100],
+};
+
 export interface RoomSettings {
   botLevel: BotLevel;
+  /** older saved rooms may not have it → 'normal' */
+  botSpeed?: BotSpeed;
   /** Allow the "Letrat e dalura" panel (off by default – tracking cards is part of the skill) */
   showPlayed: boolean;
   target: number;

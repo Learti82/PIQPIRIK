@@ -46,11 +46,29 @@ function useTableFx(g: PlayerView) {
   const [baster, setBaster] = useState<{ key: number; seat: Seat; points: number; cancels: boolean } | null>(null);
   const [placed, setPlaced] = useState<{ seat: Seat; cardId: string } | null>(null);
   const [dealKey, setDealKey] = useState(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  /** setTimeout that forgets itself once it has run (no pile-up over long sessions) */
+  const later = (fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      fn();
+    }, ms);
+    timers.current.add(t);
+  };
 
   useEffect(() => {
+    const all = timers.current;
+    return () => all.forEach(clearTimeout);
+  }, []);
+
+  useEffect(() => {
+    if (g.eventSeq < lastSeq.current) {
+      // the counter started over (a new game on a host with older code): start fresh
+      lastSeq.current = g.eventSeq - g.events.length;
+      setCapture(null);
+      setBaster(null);
+      setPlaced(null);
+    }
     const fresh = g.events.filter((e) => e.seq > lastSeq.current);
     if (g.eventSeq > lastSeq.current) lastSeq.current = g.eventSeq;
     for (const e of fresh) {
@@ -60,13 +78,11 @@ function useTableFx(g: PlayerView) {
         const key = e.seq;
         setPlaced({ seat: e.seat, cardId: e.card.id });
         setCapture({ key, seat: e.seat, card: e.card, taken: e.taken, basra: e.basra, sweeping: false });
-        timers.current.push(
-          setTimeout(() => setCapture((c) => (c && c.key === key ? { ...c, sweeping: true } : c)), 650),
-          setTimeout(() => setCapture((c) => (c && c.key === key ? null : c)), 1100),
-        );
+        later(() => setCapture((c) => (c && c.key === key ? { ...c, sweeping: true } : c)), 650);
+        later(() => setCapture((c) => (c && c.key === key ? null : c)), 1100);
         if (e.basra) {
           setBaster({ key, seat: e.seat, points: e.basra, cancels: e.cancels });
-          timers.current.push(setTimeout(() => setBaster((b) => (b && b.key === key ? null : b)), 1900));
+          later(() => setBaster((b) => (b && b.key === key ? null : b)), 1900);
           try {
             navigator.vibrate?.([60, 40, 120]);
           } catch {
@@ -75,6 +91,7 @@ function useTableFx(g: PlayerView) {
         }
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.eventSeq, g.events]);
 
   return { capture, baster, placed, dealKey };

@@ -1,7 +1,7 @@
 import { chooseCard, chooseCut } from '../bot/bot';
 import { cutterOf, makeView, newGame, randomSeed, reducer, validate } from '../engine';
 import type { GameAction, GameState, Seat } from '../engine';
-import { DROP_AFTER_MS, LOBBY_GRACE_MS, TAKEOVER_SILENCE_MS } from './protocol';
+import { BOT_DELAY, DROP_AFTER_MS, LOBBY_GRACE_MS, TAKEOVER_SILENCE_MS } from './protocol';
 import type { ChatMsg, ClientMsg, HostMsg, RoomSettings, RoomView, SeatView } from './protocol';
 import { APP_VERSION } from '../version';
 import { store } from './storage';
@@ -78,14 +78,15 @@ export class RoomHost {
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private localListeners = new Set<(m: HostMsg) => void>();
-  private botDelay: [number, number];
+  /** fixed bot delay (tests); otherwise it follows settings.botSpeed */
+  private botDelay: [number, number] | null;
   private destroyed = false;
   private lastCheck = Date.now();
 
   constructor(private opts: RoomHostOptions) {
     this.code = opts.code;
     this.settings = opts.settings;
-    this.botDelay = opts.botDelay ?? [600, 1200];
+    this.botDelay = opts.botDelay ?? null;
     this.members.set(opts.hostClientId, {
       clientId: opts.hostClientId,
       name: opts.hostName,
@@ -314,7 +315,7 @@ export class RoomHost {
         return;
       case 'start':
         if (!isHost || this.stage !== 'lobby') return;
-        this.game = newGame({ seed: randomSeed(), target: this.settings.target });
+        this.game = newGame({ seed: randomSeed(), target: this.settings.target, eventSeq: this.game?.eventSeq ?? 0 });
         this.stage = 'game';
         this.systemChat('Loja filloi!');
         this.changed();
@@ -324,7 +325,7 @@ export class RoomHost {
         return this.act({ type: 'NEXT_ROUND' }, m);
       case 'newGame':
         if (!isHost || !this.game || this.game.phase !== 'gameOver') return;
-        this.game = newGame({ seed: randomSeed(), target: this.settings.target });
+        this.game = newGame({ seed: randomSeed(), target: this.settings.target, eventSeq: this.game?.eventSeq ?? 0 });
         this.changed();
         return;
       case 'toLobby':
@@ -345,6 +346,7 @@ export class RoomHost {
         const s = msg.settings;
         if (s.botLevel && ['easy', 'medium', 'hard'].includes(s.botLevel)) this.settings.botLevel = s.botLevel;
         if (typeof s.showPlayed === 'boolean') this.settings.showPlayed = s.showPlayed;
+        if (s.botSpeed && s.botSpeed in BOT_DELAY) this.settings.botSpeed = s.botSpeed;
         this.changed();
         return;
       }
@@ -384,10 +386,16 @@ export class RoomHost {
     if (g.phase === 'cut') seat = cutterOf(g.dealer);
     else if (g.phase === 'play') seat = g.turn;
     if (seat === null || !this.isBotSeat(seat)) return;
-    const [lo, hi] = this.botDelay;
-    // give people time to see a capture / baster before the next card lands
-    const last = g.events[g.events.length - 1];
-    const extra = last?.type === 'capture' ? (last.basra ? 900 : 300) : 0;
+    const [lo, hi] = this.botDelay ?? BOT_DELAY[this.settings.botSpeed ?? 'normal'];
+    // give people time to see what just happened before the next card lands
+    let extra = 0;
+    if (!this.botDelay) {
+      for (const e of g.events) {
+        if (e.type === 'capture') extra = Math.max(extra, e.basra ? 1900 : 900); // capture sweep / BASTER!
+        if (e.type === 'deal') extra = Math.max(extra, 900); // new cards being dealt
+        if (e.type === 'cut') extra = Math.max(extra, 1200); // table cards just turned up
+      }
+    }
     const delay = lo + Math.random() * (hi - lo) + extra;
     const seq = g.eventSeq;
     this.botTimer = setTimeout(() => {

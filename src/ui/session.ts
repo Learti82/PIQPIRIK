@@ -2,7 +2,7 @@ import type { BotLevel } from '../bot/bot';
 import { RoomClient } from '../net/client';
 import { localTransport } from '../net/localTransport';
 import { peerTransport } from '../net/peerTransport';
-import type { RoomSettings } from '../net/protocol';
+import type { BotSpeed, RoomSettings } from '../net/protocol';
 import { loadSavedRoom, RoomHost } from '../net/room';
 import type { RoomConnection } from '../net/room';
 import { clientId } from '../net/storage';
@@ -45,12 +45,12 @@ export function shareLink(code: string): string {
   return `${location.origin}${location.pathname}?${p.toString()}`;
 }
 
-export function startOffline(name: string, botLevel: BotLevel, showPlayed: boolean): Session {
+export function startOffline(name: string, botLevel: BotLevel, showPlayed: boolean, botSpeed: BotSpeed = 'normal'): Session {
   const host = new RoomHost({
     code: null,
     hostName: name,
     hostClientId: 'local-player',
-    settings: { botLevel, showPlayed, target: 151 },
+    settings: { botLevel, botSpeed, showPlayed, target: 151 },
   });
   const conn = host.localConnection();
   host.startOffline();

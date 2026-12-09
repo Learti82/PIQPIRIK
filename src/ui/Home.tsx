@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { BOT_LEVEL_LABEL } from '../bot/bot';
 import type { BotLevel } from '../bot/bot';
 import { makeCard } from '../engine';
-import { loadName, saveName, store } from '../net/storage';
+import { BOT_SPEED_LABEL } from '../net/protocol';
+import type { BotSpeed } from '../net/protocol';
+import { loadBotSpeed, loadName, saveBotSpeed, saveName, store } from '../net/storage';
 import { normalizeCode } from '../net/transport';
 import { Button } from './common';
 import { CardView } from './Card';
@@ -17,6 +19,7 @@ export function Home({ onSession, initialError }: { onSession: (s: Session) => v
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(invited ?? '');
   const [level, setLevel] = useState<BotLevel>(() => (store.get(LEVEL_KEY) as BotLevel) || 'medium');
+  const [speed, setSpeed] = useState<BotSpeed>(loadBotSpeed);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [showRules, setShowRules] = useState(false);
@@ -115,7 +118,7 @@ export function Home({ onSession, initialError }: { onSession: (s: Session) => v
 
         <section className="flex flex-col gap-3 rounded-2xl border border-white/15 bg-black/25 p-4">
           <h2 className="font-semibold">Luaj me shokët</h2>
-          <Button onClick={() => run('Duke krijuar dhomën…', () => createRoom(cleanName, { botLevel: level, showPlayed: false, target: 151 }))} disabled={!!busy}>
+          <Button onClick={() => run('Duke krijuar dhomën…', () => createRoom(cleanName, { botLevel: level, botSpeed: speed, showPlayed: false, target: 151 }))} disabled={!!busy}>
             Krijo dhomë
           </Button>
           <div className="flex gap-2">
@@ -149,7 +152,24 @@ export function Home({ onSession, initialError }: { onSession: (s: Session) => v
               </button>
             ))}
           </div>
-          <Button variant="secondary" onClick={() => run('Duke nisur…', () => startOffline(cleanName, level, false))} disabled={!!busy}>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-white/70">Shpejtësia:</span>
+            <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-black/30 p-1">
+              {(Object.keys(BOT_SPEED_LABEL) as BotSpeed[]).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    setSpeed(v);
+                    saveBotSpeed(v);
+                  }}
+                  className={`rounded-lg py-1.5 text-xs font-medium transition ${speed === v ? 'bg-yellow-400 text-slate-900' : 'text-white/80 hover:bg-white/10'}`}
+                >
+                  {BOT_SPEED_LABEL[v]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Button variant="secondary" onClick={() => run('Duke nisur…', () => startOffline(cleanName, level, false, speed))} disabled={!!busy}>
             Luaj kundër botëve
           </Button>
         </section>

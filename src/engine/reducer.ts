@@ -61,7 +61,7 @@ export function newGame(opts: NewGameOptions): GameState {
     scores: [0, 0],
     history: [],
     events: [],
-    eventSeq: 0,
+    eventSeq: opts.eventSeq ?? 0,
     winner: null,
   };
   return startRound(base, 1, firstDealer);

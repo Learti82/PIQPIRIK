@@ -39,3 +39,11 @@ export function clientId(): string {
   safe(() => sessionStorage.setItem(key, id), undefined);
   return id;
 }
+
+const SPEED_KEY = 'pishpirik-bot-speed';
+export type StoredBotSpeed = 'slow' | 'normal' | 'fast';
+export const loadBotSpeed = (): StoredBotSpeed => {
+  const v = store.get(SPEED_KEY);
+  return v === 'slow' || v === 'fast' ? v : 'normal';
+};
+export const saveBotSpeed = (v: StoredBotSpeed) => store.set(SPEED_KEY, v);

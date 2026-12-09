@@ -127,4 +127,6 @@ export interface NewGameOptions {
   seed: number;
   firstDealer?: Seat;
   target?: number;
+  /** continue event numbering from a previous game (so UIs never see the counter go back) */
+  eventSeq?: number;
 }
