@@ -100,6 +100,7 @@ Si parazgjedhje përdoret cloud-i publik falas i PeerJS. Nëse do serverin tënd
    Tavolina ka 4 letra. Letra e hapur është ajo sipër.
 3. Edhe 1 letër nga fundi hapet dhe vendoset te dileri. Ajo bëhet letra e fundit e pakos, kështu që i bie **dilerit në ndarjen e fundit**.
 4. Të dyja letrat e hapura shfaqen në ekran.
+5. **Xhandari (J) nuk hapet kurrë në prerje.** Nëse letra që duhet hapur (letra e tavolinës ose ajo e dilerit) është J, ajo kthehet në pako pa u parë, në vend të rastësishëm, dhe hapet letra tjetër nga fundi. Letrat e mbyllura mund të jenë J.
 
 **Ndarja:** nga 3 letra, derisa secili ka 6. Nga 48 letrat dalin 2 ndarje për raund.
 

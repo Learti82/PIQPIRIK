@@ -233,7 +233,8 @@ function CutPanel({ g, room, conn, me }: { g: PlayerView; room: RoomView; conn: 
         Prit
       </Button>
       <p className="text-center text-[11px] text-white/50">
-        Nga fundi i pjesës tënde: 1 letër e hapur + 3 të mbyllura në tavolinë, dhe 1 e hapur shkon te dileri.
+        Nga fundi i pjesës tënde: 1 letër e hapur + 3 të mbyllura në tavolinë, dhe 1 e hapur shkon te dileri. Xhandari (J) nuk
+        hapet kurrë – kthehet në pako pa u parë.
       </p>
     </div>
   );

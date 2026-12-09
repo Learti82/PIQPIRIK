@@ -1,4 +1,4 @@
-import { mixSeed, newDeck, shuffle } from './deck';
+import { mixSeed, mulberry32, newDeck, shuffle } from './deck';
 import { basraValue, cutterOf, isCapture, MAX_CUT, MIN_CUT, nextSeat, teamOf } from './rules';
 import { cancellableBasra, matchWinner, scoreRound } from './scoring';
 import type { Card, GameAction, GameEvent, GameState, NewGameOptions, Seat, Team } from './types';
@@ -92,17 +92,32 @@ export function deal(state: GameState): GameState {
  * Applies the cut. `position` = number of cards the cutter lifts off the top.
  * From the bottom of that portion: 1 card face up on the table, 3 face down under it,
  * then 1 more face up which becomes the bottom card of the deck (goes to the dealer).
+ *
+ * A Jack is never turned face up: if a card to be shown is a J, it goes back into
+ * the deck unseen (at a random place) and the next card from the bottom is shown instead.
  */
 export function applyCut(state: GameState, position: number): GameState {
   const pos = Math.max(MIN_CUT, Math.min(MAX_CUT, Math.round(position)));
-  const deck = state.deck;
-  const portion = deck.slice(0, pos);
-  const dealerRest = deck.slice(pos);
-  const tableCard = portion[pos - 1];
-  const faceDown = [portion[pos - 2], portion[pos - 3], portion[pos - 4]];
-  const dealerCard = portion[pos - 5];
-  const cutterRest = portion.slice(0, pos - 5);
-  const newDeckOrder = [...dealerRest, ...cutterRest, dealerCard];
+  const portion = state.deck.slice(0, pos); // the cutter's cards, top → bottom
+  const dealerRest = state.deck.slice(pos);
+  // take from the bottom of the cutter's portion (in the extreme case of running out, from the dealer's)
+  const fromBottom = (): Card => (portion.length ? portion.pop()! : dealerRest.pop()!);
+  const returnedJacks: Card[] = [];
+  const faceUpCard = (): Card => {
+    let c = fromBottom();
+    while (c.rank === 'J') {
+      returnedJacks.push(c);
+      c = fromBottom();
+    }
+    return c;
+  };
+  const tableCard = faceUpCard();
+  const faceDown = [fromBottom(), fromBottom(), fromBottom()]; // face down – a J is fine here
+  const dealerCard = faceUpCard();
+  const rest = [...dealerRest, ...portion];
+  const rnd = mulberry32(mixSeed(state.seed, state.round * 7919 + 1));
+  for (const j of returnedJacks) rest.splice(Math.floor(rnd() * (rest.length + 1)), 0, j);
+  const newDeckOrder = [...rest, dealerCard];
   let s: GameState = {
     ...state,
     deck: newDeckOrder,

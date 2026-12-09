@@ -74,9 +74,13 @@ describe('cut & deal', () => {
   });
 
   it('puts 4 cards on the table (top face up), reveals the dealer card, deals 6 each', () => {
-    const g = newGame({ seed: 123, firstDealer: 0 });
-    const deck = deckForRound(123, 1);
+    // pick a seed whose cut does not touch a Jack, so positions are exact
+    let seed = 123;
     const pos = 20;
+    const touchesJack = (d: Card[]) => [1, 2, 3, 4, 5].some((k) => d[pos - k].rank === 'J');
+    while (touchesJack(deckForRound(seed, 1))) seed++;
+    const g = newGame({ seed, firstDealer: 0 });
+    const deck = deckForRound(seed, 1);
     const s = applyCut(g, pos);
     expect(s.pile).toHaveLength(4);
     expect(s.pile.map((p) => p.faceUp)).toEqual([false, false, false, true]);
@@ -105,6 +109,57 @@ describe('cut & deal', () => {
       expect(s.dealNo).toBe(2);
       expect(s.deck).toHaveLength(0);
       expect(s.hands[dealer].some((x) => x.id === dc)).toBe(true);
+    }
+  });
+});
+
+describe('a Jack is never shown face up at the cut', () => {
+  const ids = (cs: Card[]) => cs.map((x) => x.id);
+  const withDeck = (top: string[]) => {
+    const g = newGame({ seed: 5, firstDealer: 0 });
+    const rest = g.deck.filter((x) => !top.includes(x.id));
+    return { ...g, deck: [...top.map(c), ...rest] };
+  };
+
+  it('a J that would be the table card goes back into the deck; the next card is shown', () => {
+    // portion of 8: bottom card (index 7) is JS
+    const top = ['2C', '3C', '4C', '5C', '6C', '7C', '8C', 'JS'];
+    const s = applyCut(withDeck(top), 8);
+    expect(s.tableCard!.id).toBe('8C');
+    expect(s.pile.map((p) => p.card.id)).toEqual(['7C', '6C', '5C', '8C']);
+    expect(s.dealerCard!.id).toBe('4C');
+    const all = [...s.deck, ...s.hands.flat()];
+    expect(ids(all)).toContain('JS'); // still in play, just never shown
+    expect(all).toHaveLength(48);
+  });
+
+  it('a J that would be the dealer card is skipped too; face-down Jacks are fine', () => {
+    const top = ['2C', '3C', '4C', 'JD', 'JH', 'JC', '8C', '9C', '10C'];
+    const s = applyCut(withDeck(top), 9);
+    expect(s.tableCard!.id).toBe('10C');
+    // face down: 9C 8C JC (a J face down is allowed)
+    expect(s.pile.map((p) => p.card.id)).toEqual(['9C', '8C', 'JC', '10C']);
+    // JH and JD are skipped for the dealer card → 4C
+    expect(s.dealerCard!.id).toBe('4C');
+  });
+
+  it('works even with all four Jacks at the bottom of the smallest cut', () => {
+    const top = ['2C', '3C', '4C', '5C', 'JS', 'JH', 'JD', 'JC'];
+    const s = applyCut(withDeck(top), 8);
+    expect(s.tableCard!.id).toBe('5C');
+    expect(s.dealerCard!.rank).not.toBe('J');
+    const everything = [...s.deck, ...s.hands.flat(), ...s.pile.map((p) => p.card)];
+    expect(new Set(ids(everything)).size).toBe(52);
+  });
+
+  it('never shows a J for any seed / cut position', () => {
+    for (let seed = 0; seed < 300; seed++) {
+      const pos = 8 + (seed % 37);
+      const s = reducer(newGame({ seed, firstDealer: 0 }), { type: 'CUT', seat: 3, position: pos });
+      expect(s.tableCard!.rank).not.toBe('J');
+      expect(s.dealerCard!.rank).not.toBe('J');
+      const everything = [...s.deck, ...s.hands.flat(), ...s.pile.map((p) => p.card)];
+      expect(new Set(ids(everything)).size).toBe(52);
     }
   });
 });

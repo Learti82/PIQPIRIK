@@ -9,6 +9,10 @@ export function RulesText() {
         mbyllur poshtë saj. Edhe 1 letër hapet dhe shkon në fund të pakos – ajo i bie dilerit në ndarjen e fundit.
       </p>
       <p>
+        <b>Xhandari (J) nuk hapet kurrë në prerje:</b> nëse letra që duhet hapur është J, ajo kthehet në pako pa u parë dhe
+        hapet letra tjetër. Kjo vlen për letrën e tavolinës dhe për letrën e dilerit.
+      </p>
+      <p>
         <b>Ndarja:</b> nga 3 letra, gjithsej 6 secilit. Kur mbarojnë letrat në dorë, ndahet sërish.
       </p>
       <p>
