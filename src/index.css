@@ -193,3 +193,36 @@ input[type='range'] {
 .safe-bottom {
   padding-bottom: max(env(safe-area-inset-bottom), 4px);
 }
+
+@keyframes basra-in {
+  from {
+    transform: translateY(-30px) scale(1.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.basra-in {
+  animation: basra-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes basra-out {
+  0% {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+  40% {
+    transform: scale(1.15);
+    filter: grayscale(1) brightness(0.8);
+  }
+  100% {
+    transform: translateY(20px) scale(0.6);
+    opacity: 0;
+    filter: grayscale(1);
+  }
+}
+.basra-out {
+  animation: basra-out 1.3s ease-in forwards;
+}

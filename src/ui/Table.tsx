@@ -8,6 +8,7 @@ import { REACTIONS } from '../net/protocol';
 import type { RoomConnection } from '../net/room';
 import type { ClientStatus } from '../net/client';
 import { CardLabel, CardView, SUIT_CHAR } from './Card';
+import { CapturedPile } from './CapturedPile';
 import { ChatPanel } from './Chat';
 import { BasraChip, Button, Modal, TEAM_TEXT, teamLabel } from './common';
 import { SettingsPanel } from './Lobby';
@@ -410,6 +411,17 @@ export function Table({
       <div className="grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-0.5 px-1">
         <SeatBadge seat={seatAt(3)} pos={3} room={room} g={g} reactions={reactions} />
         <div className="relative flex h-full min-h-0 flex-col items-center justify-center gap-2">
+          {g.phase !== 'cut' && (
+            <>
+              {/* captured piles: ours at the bottom-left, theirs at the top-right */}
+              <div className="pointer-events-none absolute bottom-1 left-1 z-10">
+                <CapturedPile team={(base % 2) as Team} count={g.capturedCounts[base % 2]} basras={g.basras} mine={me !== null} />
+              </div>
+              <div className="pointer-events-none absolute right-1 top-1 z-10">
+                <CapturedPile team={((base + 1) % 2) as Team} count={g.capturedCounts[(base + 1) % 2]} basras={g.basras} mine={false} flip />
+              </div>
+            </>
+          )}
           {g.phase === 'cut' ? (
             <CutPanel key={g.round} g={g} room={room} conn={conn} me={me} />
           ) : (
