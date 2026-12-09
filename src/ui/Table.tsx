@@ -13,6 +13,7 @@ import { BasraChip, Button, Modal, TEAM_TEXT, teamLabel } from './common';
 import { SettingsPanel } from './Lobby';
 import { GameOver, RoundSummary } from './RoundSummary';
 import { RulesText } from './Rules';
+import { APP_VERSION } from '../version';
 
 /** Relative position on screen: 0 bottom (me), 1 right, 2 top (partner), 3 left. Play goes to the right. */
 type Pos = 0 | 1 | 2 | 3;
@@ -583,6 +584,10 @@ export function Table({
             )}
             <p className="text-sm text-white/70">
               Raundi {g.round} · ndarja {g.dealNo}/2 · deri në {g.target} pikë
+            </p>
+            <p className="text-xs text-white/40">
+              Versioni: {APP_VERSION}
+              {room.hostVersion !== APP_VERSION && ` · hosti: ${room.hostVersion}`}
             </p>
             <SettingsPanel room={room} conn={conn} />
             <details className="rounded-xl bg-black/30 p-3">

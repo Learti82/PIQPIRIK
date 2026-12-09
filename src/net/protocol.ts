@@ -34,6 +34,8 @@ export interface RoomView {
   settings: RoomSettings;
   game: PlayerView | null;
   chat: ChatMsg[];
+  /** version of the host's code – the host deals, so its version decides the rules */
+  hostVersion: string;
 }
 
 /** Client → host: intents only. The host validates everything. */

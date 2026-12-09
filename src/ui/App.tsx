@@ -8,6 +8,8 @@ import type { Session } from './session';
 import { Table } from './Table';
 import { useRoom } from './useRoom';
 import { useWakeLock } from './useWakeLock';
+import { useUpdateCheck } from './useUpdateCheck';
+import { APP_VERSION } from '../version';
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -15,6 +17,8 @@ export function App() {
   const { room, reactions, toast, fatal, status } = useRoom(session);
   // online: keep the screen on so the phone doesn't sleep and drop the link
   useWakeLock(!!session && session.kind !== 'offline');
+  const newVersion = useUpdateCheck();
+  const hostOutdated = session?.kind === 'client' && room && room.hostVersion !== APP_VERSION;
 
   const leave = useCallback(() => {
     session?.conn.leave();
@@ -68,6 +72,18 @@ export function App() {
       <SuitSprite />
       {screen}
       {toast && <Toast key={toast.id} text={toast.text} />}
+      {(newVersion || hostOutdated) && (
+        <div className="fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-sky-700/95 px-3 py-2 text-sm shadow-2xl">
+          <span className="flex-1">
+            {hostOutdated
+              ? 'Hosti po luan me një version tjetër të lojës (rregulla të ndryshme). Të gjithë – sidomos hosti – rifreskoni faqen.'
+              : 'Ka dalë një version i ri i lojës.'}
+          </span>
+          <button className="rounded-lg bg-white px-3 py-1 font-semibold text-sky-800" onClick={() => location.reload()}>
+            Rifresko
+          </button>
+        </div>
+      )}
     </>
   );
 }

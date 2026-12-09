@@ -3,6 +3,7 @@ import { cutterOf, makeView, newGame, randomSeed, reducer, validate } from '../e
 import type { GameAction, GameState, Seat } from '../engine';
 import { DROP_AFTER_MS, LOBBY_GRACE_MS, TAKEOVER_SILENCE_MS } from './protocol';
 import type { ChatMsg, ClientMsg, HostMsg, RoomSettings, RoomView, SeatView } from './protocol';
+import { APP_VERSION } from '../version';
 import { store } from './storage';
 import type { Conn, HostTransport } from './transport';
 
@@ -429,6 +430,7 @@ export class RoomHost {
       settings: { ...this.settings },
       game: this.game ? makeView(this.game, m.seat, this.settings.showPlayed) : null,
       chat: this.chat,
+      hostVersion: APP_VERSION,
     };
   }
 
